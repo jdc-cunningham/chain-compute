@@ -1,5 +1,16 @@
 ## Notes: chip, architecture, Phase 0 plan, compute estimates (written with Claude)
 
+### My learning goals
+- Get closer to the metal, using lower-level languages (**C**, firmware written myself)
+- Understand embedded systems more deeply
+- Design my own board, made by **OSH Park**
+
+Bare-metal ladder, one rung at a time:
+1. Blink using the LL library
+2. Blink using **registers only** (no vendor library)
+3. Write my own **startup file + linker script** (vector table, reset handler, copying .data, zeroing .bss)
+4. Read the compiler's output (`arm-none-eabi-objdump -d`) and write a small function in **Thumb assembly**
+
 ### The chip: Puya PY32F030K28U6TR (LCSC C3018718)
 - Arm Cortex-M0+ at 48 MHz, **no FPU** (floating-point math is done in software, which is slow)
 - 64 KB flash, **8 KB SRAM**
@@ -8,9 +19,12 @@
 - 2x USART, 2x SPI, 1x I2C, 2x comparators, timers, CRC, sleep/stop modes
 - ADC: LCSC says "1 channel". I think the real part has about 10 input channels on one ADC, but that's unconfirmed: **check the datasheet** https://www.lcsc.com/datasheet/C3018718.pdf
 - Not confirmed that a Geek Bar Pulse uses this exact chip. Vape chips are often relabeled or unmarked and can change between batches, so buy raw chips or dev boards.
+- **Decision:** buying PY32F030 dev boards (no source of used vapes). The idea is still building with these cheap, vape-class chips, not swapping in stronger ones.
+- How it compares to boards I already have: very close to the **STM32 / Blue Pill** (STM32F103, Cortex-M3, 72 MHz, 20 KB RAM). Puya modelled the PY32F030 on ST's STM32F030, so the registers and Puya's HAL/LL libraries look familiar. The main differences: less RAM, slower, **no USB**. The ESP32 (240 MHz, ~520 KB RAM, FPU, Wi-Fi) isn't comparable.
+- Can't run Linux: that needs ~8–32 MB of RAM and normally an MMU. This chip has 8 KB and no MMU. It can run a small "band OS" instead (see the Phase 1 notes).
 
 ### Band architecture idea
-Run 4 wires through every link: **V]BAT, GND, RING_TX→RX, (spare/I2C or SPI clock)**
+Run 4 wires through every link: **VBAT, GND, RING_TX→RX, (spare/I2C or SPI clock)**
 
 How the links could talk:
 | Option | Wires | Speed (rough) | Notes |
@@ -22,14 +36,77 @@ How the links could talk:
 Link types: compute, battery (cell + protection), touchpad/buttons, display, sensor (IMU, heart rate).
 
 ### Phase 0: breadboard prototype (no PCB design yet)
-1. Buy 4–5 PY32F030 dev boards (~$1–3 each) and a SWD programmer (ST-Link clone or DAP-Link)
-2. Get blink running. Toolchain: PlatformIO or Arduino with community PY32 support, or the Puya SDK with pyOCD
-3. Wire 3 boards in a USART ring and pass a message around (each board adds its ID)
-4. Measure the real top baud rate over ~15 cm of wire
-5. Split a job: the head board sends work out, the others compute and send results back (Mandelbrot, see below)
-6. Add one "special" link: a small OLED (SSD1306 over I2C) or capacitive touch pads
-7. Power everything from one Li-ion cell plus a protection board, and measure current draw
-8. Only after that: learn KiCad and make the small round link boards
+1. Buy 5–6 PY32F030 dev boards (~$2–3 each) and a SWD programmer (DAP-Link, or try the ST-Link I may already have from the Blue Pill). See the shopping list below.
+2. Get blink running. Toolchain: the open-source **py32f0-template** (GCC + pyOCD + Puya libraries) is the most common starting point. Community Arduino/PlatformIO support exists but is less mature.
+3. Make the board's LED show **load by brightness** (see "Activity display" below)
+4. Wire 3 boards in a USART ring and pass a message around (each board adds its ID)
+5. Measure the real top baud rate over ~15 cm of wire
+6. Split a job: the head board sends work out, the others compute and send results back (Mandelbrot, see below)
+7. Add the **0.96" 128x64 I2C OLED** to the head board and draw a load dashboard (one bar per link). Optionally try capacitive touch pads (TTP223 modules).
+8. Power everything from one Li-ion cell plus a protection board / TP4056 USB-C charger module, and measure current draw
+9. Only after that (or in parallel, while boards ship): design the first 19 mm (0.75") link PCB. See [CLAUDE_PHASE_1.md](CLAUDE_PHASE_1.md)
+
+**If the PY32 boards are late:** start steps 4–7 on Blue Pills. Most of the code ports across. To make sure it will fit the PY32, stay within 8 KB of RAM and don't use USB.
+
+### How programming works
+```
+[ PC ] --USB--> [ DAP-Link programmer ] --4 wires: SWDIO, SWCLK, GND, 3V3--> [ dev board with the PY32F030 on it ]
+```
+The chip is already on the dev board. Bare chips are only needed for my own PCBs (Phase 1), and they're programmed the same way through SWD pads.
+
+### Shopping list
+| Item | Qty | Where | Notes |
+|---|---|---|---|
+| PY32F030 dev/core boards | 5–6 | AliExpress (~$2.50–3.25) | Check that the chip says PY32F030 and that the SWD pins are on headers. Headers may come loose (I solder them). Any USB-C port on the board is power only. |
+| DAP-Link (CMSIS-DAP) programmer | 1 | Amazon (fast) | Needs SWDIO/SWCLK/GND/3V3. **Bonus if it has TX/RX (virtual serial port)**: then it's also my USB-serial adapter for printf and the shell. Power boards from 3.3 V, not 5 V. |
+| Breadboard + jumper wires | 1 set | Amazon | |
+| TP4056 USB-C charger module + small LiPo | 1–2 | Amazon / AliExpress | Too big for the band, but fine for the breadboard |
+| JST-SH 4-pin cables | a few | Amazon / AliExpress | For trying link-to-link connections |
+| Flux, solder wick, fine tweezers, magnifier | | Amazon | Needed for Phase 1 |
+| 0.96" 128x64 I2C OLED | 1 | Already have | |
+
+US options were thin when I checked (Dec 2026). The Amazon US PY32F030 listing had no offers. Worth searching Amazon for the **EmbedFire PY32F030** board (~$7+). eBay mostly has the PY32F003 (sibling chip: 32 KB flash, 4 KB RAM), which is OK for learning.
+
+**AliExpress tips**
+- The headline price is often for the cheapest variant. Select the exact variant and check the price again.
+- Pick a seller with a high rating, lots of units sold, and reviews with photos.
+- Check the estimated delivery date before buying. "Choice" items are often fastest (~1 week to the US).
+- The US ended the duty exemption for low-value packages in 2025, so check import charges in the final total.
+- Pay by credit card or PayPal. Don't confirm receipt until the boards work. Open a dispute if the guaranteed date passes.
+- Mid-December shipping is slow. **Chinese New Year is Feb 6, 2027**, and sellers pause for about 2 weeks around it.
+
+### Activity display (show what each chip is doing)
+- **Measure load:** time spent idle in `WFI` (sleep until interrupt) versus awake. load = 1 − idle time / total time. With FreeRTOS, use its idle hook.
+- **Per-link LED:**
+  - Phase 0: the dev board LED, brightness = load (PWM).
+  - Phase 1: an RGB LED with colour = state (blue idle, green computing, yellow sending/receiving, red error). A job then looks like a wave of colour going around the band.
+  - Keep each LED at ~1–2 mA. LEDs can easily use more power than the chips.
+- **OLED dashboard on the head link:** each link adds its load to a small status packet that goes around the ring a few times per second.
+  ```
+  L1 ████████░░ 80%
+  L2 ██████████ 100%
+  L3 ███░░░░░░░ 30%
+  L4 ░░░░░░░░░░ sleep
+  ```
+
+### The OLED: 0.96" 128x64, I2C
+- Typical module ~27 x 27 mm, bigger than a 19 mm link, so it is the one exception or gets swapped for a smaller OLED (see Phase 1). Measure mine.
+- 4 pins: GND, VCC, SCL, SDA. Usually address **0x3C**. Most modules accept 3.3–5 V.
+- Framebuffer = 128 × 64 / 8 = **1 KB** (1/8 of the RAM)
+- At 400 kHz I2C, a full frame takes ~25 ms, so about 30 fps max. Plenty for a dashboard.
+- **Check the controller:** usually SSD1306, sometimes SH1106 (needs a slightly different driver, pixels shifted by 2 columns)
+- Only update the 8-row "pages" that changed. Use dark backgrounds, because OLEDs only use power for lit pixels.
+- Give the OLED its own I2C connection from the head link, separate from any band-wide I2C, so screen updates don't slow down link traffic.
+
+### 11-day plan (time off)
+| Days | Goal |
+|---|---|
+| Before | Order the dev boards (AliExpress) and the programmer + tools (Amazon) |
+| 1 | Unbox, connect the programmer, blink. (If the boards haven't arrived: Blue Pills, or start Phase 1 design.) |
+| 2–3 | Load LED, one-board UART, ring of 3, measure top baud rate |
+| 3–5 | KiCad tutorial, then link schematic + 19 mm layout. **Order the PCBs from OSH Park (Super Swift) and the chips/passives (DigiKey/Mouser for speed) by day 5**, ideally before 11 AM on a Monday |
+| 6–9 | Firmware while the boards ship: ring protocol, shell, split Mandelbrot, OLED dashboard |
+| 10–11 | If the boards have arrived: solder one link and get it blinking |
 
 ### Compute estimates per chip (my rough estimates, not measured)
 - Integer: ~30–40 MIPS (48 MHz, ~1 instruction per clock, minus flash wait states)
