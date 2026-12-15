@@ -88,10 +88,31 @@ Fine-tip temperature-controlled iron, **flux** (most important), solder wick, fi
 - **Protection:** small LiPo pouch cells usually come with a protection board already attached ("with PCM"). Standalone 1S DW01 + 8205 strips are a few mm wide.
 - **Charging:** use the small charger breakout boards I already have. To check whether one fits, I need its size (vs 19 mm), its chip (TP4056, TP4057, MCP73831...) and its charge current.
 - **Charge current ≈ 1x the cell capacity per hour or less:** 15 mAh cell → ~15 mA, 100–150 mAh cell (under the OLED face) → ~100 mA. Most modules ship set to 500 mA–1 A, too high for small cells, so swap the PROG resistor.
+
+**Battery plan: ~50 mAh LiPo pouch** (dimensions not checked yet)
+- Pouch cells are named by size: **TTWWLL** = thickness (in 0.1 mm), width, length. "401515" = 4.0 x 15 x 15 mm.
+- 50 mAh cells are typically about **400–1000 mm³**, e.g. 401515 or 501212 class. Check the listing.
+- **The protection board on the tab end adds ~2–4 mm of length.** A 15 mm cell + PCM ≈ 18 mm, just inside a 19 mm link. Measure the whole thing, not just the cell.
+- **Charge at ≤50 mA.** On a TP4056 board: I = 1200 / R_PROG (in ohms). The stock 1.2 kΩ = 1 A, **far too much**. Use ~24 kΩ (50 mA) or ~30 kΩ (40 mA). Other chips use different formulas: MCP73831 is 1000 / R.
+- Rough runtime: 5 links awake at ~3 mA each = 15 mA → **~3 hours awake**. Much longer if links sleep when idle (measure real current in Phase 0).
+
+**Checking my USB-C charger boards (do this):**
+1. Measure L x W x H with calipers. It must fit **19 x 19 mm** (with room for the link connector). The USB-C receptacle alone is ~9 mm wide x ~7 mm deep x ~3.2 mm tall.
+2. Read the chip: TP4056 (SOP-8), TP4057/TP4054 (SOT-23), MCP73831...
+3. Find the PROG resistor and read its marking (e.g. "122" = 1.2 kΩ) to work out the charge current
+4. Look for protection: a 6-pin DW01 + 8-pin "8205A". If it has none, the cell's own PCM must do it.
+5. If the board is too big (the common TP4056 USB-C module is ~25 x 17 mm), options: make the charger part of the bigger OLED face link, or copy its circuit onto my own 19 mm charging link
 - Best place for the USB-C port: the **end link next to the clasp** (the only link with a free end), or under the OLED face pointing sideways (a USB-C plug is ~8.3 mm wide)
 - If I ever design my own charging link: 6-pin power-only USB-C (hand-solderable, and I don't need data since the PY32 has no USB), **2 x 5.1 kΩ on CC1/CC2 to GND (required, or USB-C chargers won't send power)**, MCP73831 or TP4054 (SOT-23-5, R_prog = 1000 / current in amps), and DW01 + 8205 protection
 
 ### Input links (at 19 mm)
+**Decision for the wearable: two buttons**, one to **move** (step to the next item) and one to **click** (select). The trackpad stays a learning project (Phase 2).
+- Parts: 2 small tactile switches. **Side-push SMD switches** (~3–4 mm) on the link edge work like watch buttons; top-push 3x4 mm switches work too. Both fit a 19 mm link with lots of room.
+- Wiring: each switch from a GPIO (internal pull-up) to GND. **Pin interrupts (EXTI) can wake the chip from stop mode**, and the switches use zero current while idle.
+- Firmware: debounce with a timer. Get more out of 2 buttons with **long press** (e.g. move = go back / move the other way) and **double press**. Menus should wrap around so "move" always reaches everything.
+- Simple 2-button UIs like this are proven on watches and small gadgets. Design the OLED menus around them.
+
+Other options considered:
 - **Easiest:** copper touch pads on the PCB, read by a TTP223 chip or by the PY32 in software (charge a pin and time the discharge; a finger makes it slower)
 - **MPR121** (12 channels, I2C) for a ring of pads like a scroll wheel. Too big as a module, but fine in a bigger link.
 - **BlackBerry optical trackpad:** an optical finger-navigation sensor (ADBS-A320 family, I think) over I2C, plus a motion interrupt pin
