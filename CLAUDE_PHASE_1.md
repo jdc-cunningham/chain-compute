@@ -25,7 +25,10 @@ Goal: design and hand-assemble my first PCB, a **19 x 19 mm (0.75") compute link
 | Small LiPo (e.g. ~501515 class) | ~15 x 15 x 5 mm, roughly 40–80 mAh (check listings) | ✅ much more useful than a 0.5" cell |
 
 ### Chip package
-- Buying new means I choose the package: **TSSOP-20 PY32F030** (I believe the F030F series, **confirm the exact part number and stock on LCSC**)
+- Buying new means I choose the package: **TSSOP-20 PY32F030F18P6TU** (LCSC C3018715, ~$0.33 each, ~1,400 in stock Dec 2026; also ~$2 for 10 on AliExpress)
+  - Sibling PY32F030F28P6TU (C3018716): not sure what the 1 vs 2 changes. Check the datasheet.
+  - **Check the TSSOP-20 pinout** has PA13 (SWDIO), PA14 (SWCLK) and a USART TX/RX pair on pins (some pins are shared on 20-pin packages)
+  - Practise first: solder bare chips onto TSSOP20-to-DIP adapters (0.65 mm side) with 100 nF + 1–4.7 µF decoupling, then breadboard them
   - Legs 0.65 mm apart: solderable with an iron and flux, and I can inspect and fix every joint
   - ~15 GPIO: enough for the ring UART, I2C, SWD, the RGB LED and a few touch pads
 - QFN-32 is possible with a hot plate + paste + stencil, but I can't see or easily fix the joints. Not for the first board.
@@ -84,6 +87,22 @@ Fine-tip temperature-controlled iron, **flux** (most important), solder wick, fi
 - **Fewer wires makes every option easier:** 3 wires = VBAT, GND + one half-duplex data line (check whether the PY32 USART supports single-wire half-duplex like the STM32's does)
 - **Test before committing:** build a 2-link test piece, flex it a few hundred times while the ring sends messages, and count errors
 
+**Ready-made flat cable (FFC) as the bridge (fits Option A: rods hold, cable carries)**
+- FFC + small ZIF/FPC connectors on each link: cheap, pre-made, thin
+- 6 pins is plenty: **VBAT, GND, SDA, SCL, ring data, spare/2nd GND**. Each conductor handles ~0.5–1 A; the band draws tens of mA. A 6-pin connector is ~8–10 mm wide, so it fits 19 mm.
+- Carry both buses: **I2C for control/sensors** (shared ~40 KB/s, pull-ups once on the bus, unique address per link), **ring for compute data**
+- Watch out:
+  - **Flex life:** FFC is mostly made for fold-once use. The rod takes the load; give the cable a gentle loop around the hinge axis, never a sharp crease.
+  - **ZIF connectors:** ~20–50 insertions. Fine for a band assembled once, bad for rearranging often.
+  - **Pitch:** 1.0 mm is much easier to hand-solder than 0.5 mm
+  - **Type A vs Type B** (contacts same side vs opposite sides at the ends): match the connectors or the pinout comes out mirrored
+- Later: design my own **OSH Park flex PCB** (Kapton) bridge with exactly my pinout
+- **Weather (sweat, rain, hand washing, UV, snags):** the exposed cable is the weak point
+  - **Hide it:** route the cable inside the hinge knuckle (like a laptop display cable), under overlapping links like a watch bracelet, or under a 3D-printed shell / TPU-silicone sleeve
+  - **Tougher materials:** polyimide (Kapton) over cheap PET FFC; ENIG gold contacts (OSH Park default)
+  - **Seal:** silicone or UV resin over each connector after assembly (corrosion starts at contacts); conformal coating on the link boards, leaving needed contacts bare
+  - First version: polyimide flex hidden in covered knuckles, sealed connectors. Then the flex test, and wear it for a week.
+
 ### Power and charging
 - **Protection:** small LiPo pouch cells usually come with a protection board already attached ("with PCM"). Standalone 1S DW01 + 8205 strips are a few mm wide.
 - **Charging:** use the small charger breakout boards I already have. To check whether one fits, I need its size (vs 19 mm), its chip (TP4056, TP4057, MCP73831...) and its charge current.
@@ -120,10 +139,91 @@ Other options considered:
   - Hard parts: the tiny ~0.4 mm flex connector on the bare part, and it needs ~1.8/2.8 V (regulator)
   - Use a **breakout board** for Phase 0. Solder Party's open-source BB Q20 keyboard (BlackBerry Classic keyboard + trackpad) firmware has a driver to port. (The Q10 has no trackpad.)
   - The bare sensor in a link needs a 2-sided board. Do it last.
+  - **Difficulty: medium. Do it after I2C works with the OLED.** I2C register setup with thin docs, 1.8 V + 3.3 V supplies, level shifting.
+  - **Names/search terms:** "optical trackpad" / **optical finger navigation (OFN)** sensor. Searching "trackpad" keeps showing the ball. Search by phone model instead: **Bold 9700** (first Bold with the pad; the 9000 had the ball), Bold 9900, Curve 9360, 9790, Classic (Q20). The full Solder Party board is "BBQ20KBD". On eBay, add `-trackball`.
+  - **Source: eBay, US sellers** (faster, no import fees). Found "BlackBerry Bold 9700 Trackpad Trackball OEM A Grade": confirm the photo shows the flat pad. Buy 2 (the connector is fragile).
+  - Community notes: [stolen/blackberry_trackpad](https://github.com/stolen/blackberry_trackpad) has a connector pinout: I2C at **0x3B**, MOTION_N interrupt, SHUTDOWN tied to GND, 1.8 V and 3.3 V supplies. Registers look like the ADNS3060 mouse chip. [Hackaday](https://hackaday.io/project/167075/log/166999): polling worked; the 1.8 V interrupt needed level shifting and was unreliable. Different BlackBerry models used different modules, so **confirm the pinout matches the 9700 module**.
+  - **Plan: solder straight to the module's 20-pin connector** (~0.4 mm pitch) instead of using the flex cable. Only ~7 wires: GND, 1.8 V, 3.3 V, SDA, SCL, MOTION (optional, can poll), SHUTDOWN.
+    - 36–40 AWG enamelled magnet wire, tinned tips, lots of flux, fine tip, magnifier/USB microscope
+    - Skip every other pin first if possible; multimeter-check neighbouring pins for shorts before power
+    - Strain relief: Kapton tape + glue/UV resin, or a tug rips the pad off
+    - Short heat: the sensor has a plastic lens
+    - Practise on the TSSOP-20 adapters first, then a spare module
+    - Later option: a small OSH Park breakout PCB with the mating connector
 
 ### Band OS (instead of Linux)
 - **Shell** over UART on the head link (`ls`, `cat`, `write`, `run`, `ping link 3`). Fits in a few KB.
 - **LittleFS** filesystem (survives power loss) on part of the internal flash, or on an **SPI flash chip** (W25Q series, 1–16 MB) in a "storage link"
 - **FreeRTOS** fits for running several tasks at once. Larger systems like Zephyr are tight in 8 KB.
+  - Kernel ~5–10 KB flash. Each task needs its own stack (~256–512 B), so realistically **4–6 small tasks** with room for buffers (OLED framebuffer is 1 KB). Official Cortex-M0 port (`ARM_CM0`), SysTick as the tick.
+  - **Head node: yes** (shell, ring traffic, OLED, input). **Compute nodes: probably not**: a plain loop + UART interrupts is simpler and saves RAM.
+  - The idle hook gives the load measurement for the activity LED.
+  - Order: bare-metal ladder first → ring with loop + interrupts → optionally write my own tiny cooperative scheduler (~100 lines) → FreeRTOS on the head node.
+
+### What it does (still undecided)
+Idea: a **menu system** on the OLED, scrolled with the 2 buttons (or the trackpad). One item shows the cores as a cool animated feature.
+- **Small first menu: Clock, Cores, Render, Links.** Each one exercises a different part of the system, so building the menu drives the firmware forward.
+  - **Cores:** animated load bars + the RGB wave travelling the ring
+  - **Render:** Mandelbrot / ray tracer drawn in strips, each tinted by the link that computed it (same code as the scaling experiment)
+  - **Links:** ping each link, show type, battery voltage, asleep or awake
+  - **Clock:** RTC or timer
+- Later: stopwatch/timer, battery level, flashlight (all LEDs white), small games (snake, reaction time), shell over serial when plugged into a PC, steps (with the IMU)
+
+### IMU link
+- I2C, shares the bus with the OLED. Common parts: LSM6DS3, BMI270, MPU-6050 (old but everywhere)
+- Raise-to-wake, step counting, tap gestures, tilt-to-scroll menus
+- Many IMUs can **wake the PY32 from sleep with an interrupt** (battery life)
+- Start with a breakout: bare IMUs are tiny LGA packages (pads underneath, as hard as QFN)
+- Gesture detection (flick, tilt, shake) in fixed-point math on the PY32s is worth doing even without a radio: show the gestures on the OLED
+
+### Custom add-on links
+Idea: the band is a chain of **vape-compute links** (PY32), and **custom links can be added into the chain**: solar, IMU, radio, display, touch/buttons, battery. Same 19 mm size and same connector at each end, so any add-on goes anywhere in the band.
+- Two ways an add-on link can join:
+  - **With its own PY32**: it joins the ring like any compute link and handles its own part (e.g. reads the IMU, detects gestures, reports solar input). Fits the vape-compute idea best, and keeps the head link's work down.
+  - **Passive, on the shared I2C bus**: just the sensor/part, driven by the head link. Simpler, fewer parts.
+- **Link discovery:** each link reports its type when the head pings the ring, so the **Links** screen shows what's attached (e.g. L1 compute, L2 solar, L3 IMU).
+- Power: every link sits on the shared VBAT/GND, so a solar or battery link feeds the whole band.
+
+### Solar link
+- 19 mm link fits ~**2–3 cm² of cell**
+  | Light | Power (rough) | vs. the band |
+  |---|---|---|
+  | Direct sun outdoors | ~10–40 mW at best, less on a wrist at an angle | Meaningful: a few mA to top up the battery |
+  | Bright office indoors (~300–500 lux) | ~20–50 µW (~10 µA) | Hundreds of times less than 5 links awake (~15 mA) |
+  | Under a sleeve | ~0 | |
+- Solar watches work because quartz draws µW. The band draws mW awake, so **solar can't run the compute**. It can cover **sleep current** (if links sleep at µA levels, indoor light might break even when idle) and stretch standby, plus real top-ups outdoors.
+- **Never wire a cell straight to a LiPo.** Use a harvesting charger: **TI BQ25570 / BQ25504** (MPPT, cold start from a dead battery, LiPo protection). Small QFNs, so **start with a breakout**.
+- **First measure real sleep current in Phase 0**: that number decides whether indoor light can keep up with an idle band.
+- Fun display: live solar input (µW/mW) and "gaining / losing power" on the Links screen.
+
+### Radio / phone peripheral (thinking about it, not decided)
+**Tension:** the point is the vape-class chips. Rule if I add a radio: **the PY32s stay the brain and the cluster; the radio is an accessory link**, like the OLED. The band is useful without it (clock, stopwatch, cores, render, steps).
+
+What would make it actually useful: **IMU + pair to a phone and use it as a controller.**
+
+| Option | How | Can do | Trade-off |
+|---|---|---|---|
+| **1. Dumb radio the PY32 drives** | **nRF24L01+** (SPI, no Bluetooth software inside) + the "bit-banging BLE" hack (Dmitry Grinberg): PY32 code builds BLE advertisement packets, the radio transmits them | **Broadcast only:** phone scanner app (nRF Connect) sees core activity, battery, steps | Most in the vape-chip spirit. **Can't connect, so no controller**: phones scan slowly/throttle, so it's laggy as input |
+| **2. BLE module as a peripheral** | nRF52 module (nRF52810/52832, e.g. E73-type), or an AT-command BLE module confirmed to support HID. PY32 head tells it what to send over UART | Connections, **BLE HID** (controller), two-way data | That chip is itself stronger than a PY32. nRF52 firmware (Nordic SDK / Zephyr) is a big jump |
+| ESP32 | Wi-Fi + BLE | Everything | Overkill: power-hungry, big, dwarfs the PY32s. No. |
+
+- **The controller idea needs option 2** (a real connection, BLE HID). Work split:
+  | Part | Job |
+  |---|---|
+  | IMU link | Senses motion |
+  | PY32 links | Read IMU + buttons/trackpad, filter, detect gestures, run the menu and cores display |
+  | BLE link | Takes finished input events from the PY32 head over UART, sends them to the phone as HID |
+- Controller uses: air mouse (tilt = cursor, button = click), wrist-flick to skip a track / turn a page, tilt steering as a gamepad, trackpad scrolling. As HID it needs **no phone app**: media remote, camera shutter, page turner, mouse.
+- Data uses (option 2, custom BLE service): phone app, or a **Web Bluetooth** page (Chrome on Android, not iPhone) showing the cores live. Phone notifications to the band: iPhone has ANCS built in, Android needs a companion app.
+- **nRF24L01+ size:**
+  | Version | Size (approx.) | Fits 19 mm? |
+  |---|---|---|
+  | Bare chip (QFN-20) | 4 × 4 mm | Yes, but needs 16 MHz crystal, RF matching and an antenna: RF layout is its own skill. Not for a first board. |
+  | Common green module (zig-zag antenna, 2×4 header) | ~15 × 29 mm | No, but fine for breadboard testing of the beacon hack |
+  | Mini SMD module (e.g. Ebyte E01-ML01S style) | ~12–18 mm a side | Likely, check the listing |
+  - Antenna away from the skin (wrist is mostly water) and the metal hinge rods; toward the outside edge
+  - Many cheap modules use the **Si24R1** clone: mostly compatible, but the BLE hack may behave differently
+  - ~12 mA transmitting, but beacons are short bursts, so the average is low
+- **Order if I do it:** band working on its own (ring, OLED, menu, buttons) → IMU → radio link (HID media remote is the most useful for the least phone-side work)
 - A tiny **Forth or BASIC** interpreter would let me type programs into the band itself
 - The head link sends jobs around the ring to the compute links

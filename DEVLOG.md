@@ -1,3 +1,17 @@
+### 12/15/2026
+
+11:09 PM
+
+Alright so I ordered some boards from AliExpress first order from AliExpress ever crazy
+I thought the DAP-Link thing included a board but it's just a programmer
+I have a bluepill that I've never used so I can try and program that apparently with the DAP-link
+
+Also thinking about what this thing would be useful for
+The spirit of this project is harvesting compute units from disposable things
+But if you added a BT module and IMU to this thing then it becomes a control interface for a phone for example
+
+---
+
 ### 12/14/2026
 
 6:29 PM

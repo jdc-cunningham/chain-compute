@@ -22,6 +22,9 @@ Bare-metal ladder, one rung at a time:
 - **Decision:** buying PY32F030 dev boards (no source of used vapes). The idea is still building with these cheap, vape-class chips, not swapping in stronger ones.
 - How it compares to boards I already have: very close to the **STM32 / Blue Pill** (STM32F103, Cortex-M3, 72 MHz, 20 KB RAM). Puya modelled the PY32F030 on ST's STM32F030, so the registers and Puya's HAL/LL libraries look familiar. The main differences: less RAM, slower, **no USB**. The ESP32 (240 MHz, ~520 KB RAM, FPU, Wi-Fi) isn't comparable.
 - Can't run Linux: that needs ~8–32 MB of RAM and normally an MMU. This chip has 8 KB and no MMU. It can run a small "band OS" instead (see the Phase 1 notes).
+  - RAM is the real wall: there's no external memory bus to add more. Storage could be fixed (SPI flash link), but that doesn't help without RAM.
+  - Chaining doesn't pool RAM: 4 chips = four separate 8 KB pockets, not 32 KB.
+- **Part numbers decoded** (e.g. PY32F030**K28T6**): K = 32 pins, 8 = 64 KB flash, T = LQFP (U = QFN), 6 = -40 to 85 °C. The dev boards I ordered use the **K28T6 (LQFP-32)**; K28U6 is the same chip in QFN.
 
 ### Band architecture idea
 Run 4 wires through every link: **VBAT, GND, RING_TX→RX, (spare/I2C or SPI clock)**
@@ -36,7 +39,9 @@ How the links could talk:
 Link types: compute, battery (cell + protection), touchpad/buttons, display, sensor (IMU, heart rate).
 
 ### Phase 0: breadboard prototype (no PCB design yet)
-1. Buy 5–6 PY32F030 dev boards (~$2–3 each) and a SWD programmer (DAP-Link, or try the ST-Link I may already have from the Blue Pill). See the shopping list below.
+1. ✅ Ordered (Dec 15, 2026): **4** PY32F030K28T6 dev boards (AliExpress) and a DAP-Link. 4 = test one link with 2, ring of 3, 1 spare (in case one gets locked or hit with 5 V). Order more later at ~$2 each if needed. See the shopping list below.
+   - While they ship: test the DAP-Link on my unused **Blue Pill** (flash a blink, try the serial port). Then only the chip is new when the PY32s arrive.
+   - Set up the toolchain (arm-none-eabi-gcc, pyOCD, py32f0-template) and build blink without hardware. Read the datasheet/reference manual sections on GPIO, RCC and USART.
 2. Get blink running. Toolchain: the open-source **py32f0-template** (GCC + pyOCD + Puya libraries) is the most common starting point. Community Arduino/PlatformIO support exists but is less mature.
 3. Make the board's LED show **load by brightness** (see "Activity display" below)
 4. Wire 3 boards in a USART ring and pass a message around (each board adds its ID)
@@ -54,16 +59,37 @@ Link types: compute, battery (cell + protection), touchpad/buttons, display, sen
 ```
 The chip is already on the dev board. Bare chips are only needed for my own PCBs (Phase 1), and they're programmed the same way through SWD pads.
 
+- **DAP-Link** = Debug Access Port link. It speaks **CMSIS-DAP** (Arm's standard USB debug protocol) to the PC and **SWD** (Serial Wire Debug, Arm's 2-wire debug/programming interface) to the chip. It's only a programmer: no target chip included.
+- **SWD wiring** (same name to same name):
+  | DAP-Link | Board |
+  |---|---|
+  | SWDIO | SWDIO / SWIO (PA13) |
+  | SWCLK | SWCLK / CLK (PA14) |
+  | GND | GND |
+  | 3V3 | 3.3V (**not 5V**) |
+  - Blue Pill: 4-pin header on the end opposite the USB port.
+  - Don't power the board from USB and the DAP-Link at the same time.
+  - Blue Pill gotcha: many have clone chips (CKS32/GD32). If pyOCD complains about the chip ID, that's probably why.
+- **One DAP-Link is enough.** Move the SWD wires board to board to flash, and connect its serial port to the head node. A second one is optional: debug both ends of a link at once, or watch two consoles.
+- **Chaining is separate from programming:** ring links are jumper wires from TX to the next board's RX, with GND shared between all boards. Power the chain from one source if possible.
+
 ### Shopping list
 | Item | Qty | Where | Notes |
 |---|---|---|---|
-| PY32F030 dev/core boards | 5–6 | AliExpress (~$2.50–3.25) | Check that the chip says PY32F030 and that the SWD pins are on headers. Headers may come loose (I solder them). Any USB-C port on the board is power only. |
-| DAP-Link (CMSIS-DAP) programmer | 1 | Amazon (fast) | Needs SWDIO/SWCLK/GND/3V3. **Bonus if it has TX/RX (virtual serial port)**: then it's also my USB-serial adapter for printf and the shell. Power boards from 3.3 V, not 5 V. |
+| PY32F030 dev/core boards | 4 ✅ ordered | AliExpress (~$2–3.25) | PY32F030K28T6. Check that the chip says PY32F030 and that the SWD pins are on headers. Headers may come loose (I solder them). Any USB-C port on the board is power only. Two 16-pin rows (looks Feather-like, but isn't Feather-compatible); I only use ~6–8 pins. |
+| DAP-Link (CMSIS-DAP) programmer | 1 ✅ ordered | Amazon (fast) | Needs SWDIO/SWCLK/GND/3V3. **Bonus if it has TX/RX (virtual serial port)**: then it's also my USB-serial adapter for printf and the shell. Power boards from 3.3 V, not 5 V. |
+| PY32F030F18P6TU bare chips (TSSOP-20) | 10 | AliExpress (~$2 for 10) or LCSC C3018715 (~$0.33 each) | For hand-soldering practice and Phase 1. Watch for PY32F002/F003 being passed off as F030. |
+| SOP20/SSOP20/TSSOP20 to DIP adapters (0.65/1.27 mm) | 20 | AliExpress | Use the **0.65 mm** side. Line up chip pin 1 with pad 1. |
+| 2.54 mm male header strips | a few | Amazon | For the adapters (usually not included) |
+| 100 nF + 1–4.7 µF capacitors | 1 of each per bare chip | Amazon/AliExpress assortment or LCSC | Bare chips need decoupling; dev boards already have it |
+| Female-female jumper wires | 1 kit | Amazon | SWD and ring wiring |
 | Breadboard + jumper wires | 1 set | Amazon | |
 | TP4056 USB-C charger module + small LiPo | 1–2 | Amazon / AliExpress | Too big for the band, but fine for the breadboard |
 | JST-SH 4-pin cables | a few | Amazon / AliExpress | For trying link-to-link connections |
 | Flux, solder wick, fine tweezers, magnifier | | Amazon | Needed for Phase 1 |
 | 0.96" 128x64 I2C OLED | 1 | Already have | |
+
+Price check: ~$2–3.25 per board on AliExpress is normal. Amazon was ~$18 per board (mid-2025), and Newegg/Fruugo ~$6–14 (shipping from China anyway). LCSC also sells an official Puya PY32F030 starter kit (C5161948).
 
 US options were thin when I checked (Dec 2026). The Amazon US PY32F030 listing had no offers. Worth searching Amazon for the **EmbedFire PY32F030** board (~$7+). eBay mostly has the PY32F003 (sibling chip: 32 KB flash, 4 KB RAM), which is OK for learning.
 
@@ -129,6 +155,8 @@ US options were thin when I checked (Dec 2026). The Amazon US PY32F030 listing h
 | 8 | 25 ms | 144 ms | **~144 ms** | 10 ms | **~25 ms** |
 
 **Lesson:** over a slow serial ring, adding chips past 2–3 makes this job *slower*, because moving the data costs more than computing it. Jobs that suit the cluster need lots of math and produce little data.
+- So 2–3 isn't a hard cluster limit: it's the limit for data-heavy jobs over USART. Compute-heavy jobs keep scaling, and SPI moves the limit.
+- **Experiment with my 4 boards:** run the same job on 1, 2, 3 and 4 chips and measure where Mandelbrot stops speeding up. Then run a math-heavy job (ray tracer) and watch it keep scaling.
 
 ### Concrete example: 128x128 ray-traced spheres (software float)
 - ~300 floating-point operations per pixel × 16k pixels ≈ 5M operations → **~7 s on one chip**
