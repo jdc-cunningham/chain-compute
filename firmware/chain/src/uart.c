@@ -20,6 +20,8 @@ void uart_init(uint32_t baud)
     LL_USART_SetBaudRate(USART1, SystemCoreClock, LL_USART_OVERSAMPLING_16, baud);
     LL_USART_SetTransferDirection(USART1, LL_USART_DIRECTION_TX_RX);
     LL_USART_Enable(USART1);
+    LL_USART_EnableIT_RXNE(USART1);
+    NVIC_EnableIRQ(USART1_IRQn);
 }
 
 void uart_send(uint8_t byte)
@@ -28,12 +30,25 @@ void uart_send(uint8_t byte)
     LL_USART_TransmitData8(USART1, byte);
 }
 
-int uart_receive(uint8_t *byte)
+// Bytes can arrive while the main loop is busy drawing, so an interrupt stores each one here.
+static volatile uint8_t rx_buffer[64];
+static volatile uint8_t rx_in, rx_out;
+
+void USART1_IRQHandler(void)
 {
     uint32_t status = USART1->SR;
-    if (!(status & (USART_SR_RXNE | USART_SR_ORE | USART_SR_FE | USART_SR_NE))) return 0;
     uint8_t data = LL_USART_ReceiveData8(USART1); // reading SR then DR also clears the errors
-    if (!(status & USART_SR_RXNE) || (status & (USART_SR_FE | USART_SR_NE))) return 0; // garbled
-    *byte = data;
+    if (!(status & USART_SR_RXNE) || (status & (USART_SR_FE | USART_SR_NE))) return; // garbled
+    uint8_t next = (rx_in + 1) % sizeof rx_buffer;
+    if (next == rx_out) return; // full: drop it
+    rx_buffer[rx_in] = data;
+    rx_in = next;
+}
+
+int uart_receive(uint8_t *byte)
+{
+    if (rx_in == rx_out) return 0;
+    *byte = rx_buffer[rx_out];
+    rx_out = (rx_out + 1) % sizeof rx_buffer;
     return 1;
 }

@@ -1,4 +1,4 @@
-// Board 2: counts up and sends each number to board 1.
+// Board 2: does what the head tells it, and reports how busy it is 4 times a second.
 #include "main.h"
 
 int main(void)
@@ -6,12 +6,12 @@ int main(void)
     board_init();
     uart_init(115200);
 
-    uint8_t count = 0;
-
     while (1) {
-        // TODO 1: send count to the other board, using uart_send().
-
-        // TODO 2: add 1 to count, then wait 500 ms.
-        //         A uint8_t holds 0 to 255. What happens after 255?
+        uint8_t on;
+        if (link_receive_command(&on)) {
+            core_set_working(on);
+            if (on) led_on(); else led_off();
+        }
+        if (core_step()) link_send_status(&core);
     }
 }

@@ -1,7 +1,7 @@
 # Two boards, two programs.
 #   make              build both
 #   make flash-head   board 1 (with the OLED).  DAP-Link DIO/CLK must be on board 1
-#   make flash-node   board 2 (the counter).    DAP-Link DIO/CLK must be on board 2
+#   make flash-node   board 2 (no display).     DAP-Link DIO/CLK must be on board 2
 TARGET := py32f030x8
 V      := ../vendor
 OLED   := ../oled/lib
@@ -9,7 +9,7 @@ LD     := $(V)/device/$(TARGET).ld
 CC     := arm-none-eabi-gcc
 PYOCD  ?= $(or $(shell command -v pyocd),$(HOME)/.local/bin/pyocd)
 
-COMMON := src/board.c src/uart.c $(wildcard $(V)/ll/src/*.c) \
+COMMON := src/board.c src/uart.c src/core.c src/link.c $(wildcard $(V)/ll/src/*.c) \
           $(V)/device/system_py32f0xx.c $(V)/device/startup_py32f030.s
 obj     = $(addprefix build/,$(addsuffix .o,$(notdir $(1))))
 HEAD   := $(call obj,src/head.c src/oled_i2c.c $(wildcard $(OLED)/*.c) $(COMMON))

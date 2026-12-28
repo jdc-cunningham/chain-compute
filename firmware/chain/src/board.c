@@ -1,5 +1,9 @@
 #include "main.h"
 
+static volatile uint32_t ms;
+void SysTick_Handler(void) { ms++; }
+uint32_t millis(void) { return ms; }
+
 void board_init(void)
 {
     // Run the internal oscillator at 24 MHz instead of the default 8 MHz.
@@ -7,6 +11,7 @@ void board_init(void)
     LL_RCC_HSI_SetCalibFreq(LL_RCC_HSICALIBRATION_24MHz);
     while (!LL_RCC_HSI_IsReady()) {}
     LL_Init1msTick(24000000);
+    LL_SYSTICK_EnableIT(); // also run SysTick_Handler every ms
     LL_SetSystemCoreClock(24000000);
 
     LL_IOP_GRP1_EnableClock(LL_IOP_GRP1_PERIPH_GPIOA | LL_IOP_GRP1_PERIPH_GPIOB);
