@@ -6,7 +6,10 @@ Goal: design and hand-assemble my first PCB, a **19 x 19 mm (0.75") compute link
 - Link size: **19.05 x 19.05 mm (0.75") max**
 - **Every link is the same size**, with the same connector pads at each end, in the same positions, so any link plugs into any other
 - Breakout boards are only for the breadboard. In the band, every part is the **bare part on my own link PCB**.
-- Open question: the **0.96" 128x64 OLED** (~27 x 27 mm module, ~26.7 x 19.3 mm bare glass) doesn't fit 19 mm. Either it stays the one exception (a watch face over the band), or I switch to a smaller OLED (0.42–0.66": 72x40 to 64x48 pixels) that fits a link. Decide.
+- **Screen: find a smaller OLED** (decided Dec 28, 2026). 0.96" is the diagonal: the bare glass is ~26.7 x 19.3 mm and the module ~27 x 27 mm, so it doesn't fit 19 mm, or even a 1" square. Keep the 0.96" module for the breadboard.
+  - Candidates: 0.66" (64x48), 0.49" (64x32), 0.42" (72x40). Check the **outline size** in the listing, not the diagonal, and that it's I2C with an SSD1306-type controller, so the current driver needs only small changes.
+  - The menu needs a new layout: COMPUTE in the 16x26 font is 112 pixels wide.
+  - Fallback: make every link ~28 x 20 mm (long side along the arm) and use the bare 0.96" glass.
 - Bigger rigid links bend less around the wrist; 19 mm is still fine.
 
 ### What fits in one 19 mm link
@@ -112,6 +115,8 @@ Fine-tip temperature-controlled iron, **flux** (most important), solder wick, fi
 - Pouch cells are named by size: **TTWWLL** = thickness (in 0.1 mm), width, length. "401515" = 4.0 x 15 x 15 mm.
 - 50 mAh cells are typically about **400–1000 mm³**, e.g. 401515 or 501212 class. Check the listing.
 - **The protection board on the tab end adds ~2–4 mm of length.** A 15 mm cell + PCM ≈ 18 mm, just inside a 19 mm link. Measure the whole thing, not just the cell.
+- **Considering 100 mAh instead** (roughly double the runtime). Sizes to search: 302020, 402020, 501520, always "with PCM". Rough capacities 70–130 mAh, check the listing. At 20 mm + PCM these are ~23 mm long, so they **don't fit a 19 mm link**: they need a bigger battery link. Charge at ≤100 mA (~12 kΩ PROG resistor on a TP4056).
+- Estimated draw of the two-board breadboard with the OLED on: ~15 mA (not measured). The OLED is the biggest part of it, so a screen timeout saves the most.
 - **Charge at ≤50 mA.** On a TP4056 board: I = 1200 / R_PROG (in ohms). The stock 1.2 kΩ = 1 A, **far too much**. Use ~24 kΩ (50 mA) or ~30 kΩ (40 mA). Other chips use different formulas: MCP73831 is 1000 / R.
 - Rough runtime: 5 links awake at ~3 mA each = 15 mA → **~3 hours awake**. Much longer if links sleep when idle (measure real current in Phase 0).
 

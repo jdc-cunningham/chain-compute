@@ -10,17 +10,32 @@ static uint8_t  remote_seen;
 static uint8_t  want_remote;    // what we want board 2 to do
 static uint8_t  selected;       // 0 = core 1, 1 = core 2
 
-// Returns 1 once per press. A change only counts after 20 ms without bouncing.
-typedef struct { uint32_t pin, changed; uint8_t raw, down; } button_t;
+// Checked every ms by the tick interrupt, so presses aren't missed while drawing.
+// level climbs while the pin is low and falls while it is high. The button only counts as
+// down at 10 and up again at 0, so bounces of a few ms make no difference.
+typedef struct { uint32_t pin; uint8_t level, down; volatile uint8_t pressed; } button_t;
 static button_t move = { .pin = LL_GPIO_PIN_0 }, click = { .pin = LL_GPIO_PIN_1 };
 
+static void button_tick(button_t *b, int low)
+{
+    if (low) { if (b->level < 10) b->level++; }
+    else     { if (b->level > 0)  b->level--; }
+    if (b->level == 10 && !b->down) { b->down = 1; b->pressed = 1; }
+    if (b->level == 0) b->down = 0;
+}
+
+void on_tick(void)
+{
+    button_tick(&move,  !LL_GPIO_IsInputPinSet(GPIOB, move.pin)); // active low
+    button_tick(&click, !LL_GPIO_IsInputPinSet(GPIOB, click.pin));
+}
+
+// Returns 1 once per press.
 static int pressed(button_t *b)
 {
-    uint8_t raw = !LL_GPIO_IsInputPinSet(GPIOB, b->pin); // active low
-    if (raw != b->raw) { b->raw = raw; b->changed = millis(); }
-    if (raw == b->down || millis() - b->changed < 20) return 0;
-    b->down = raw;
-    return raw;
+    if (!b->pressed) return 0;
+    b->pressed = 0;
+    return 1;
 }
 
 static void text(int x, int y, char *s)
@@ -43,7 +58,7 @@ static void draw_core(int index, int y, const core_t *c)
     SSD1306_DrawLine(91, y, 91, y + 8, 1);
     for (int x = 0; x < c->load * 72 / 100; x++) SSD1306_DrawLine(19 + x, y, 19 + x, y + 8, 1);
 
-    snprintf(s, sizeof s, "%3u%%", c->load);
+    snprintf(s, sizeof s, "%s%02u%%", c->load > 99 ? "" : " ", c->load);
     text(98, y, s);
     if (c->working) snprintf(s, sizeof s, "primes: %u", c->primes);
     else            snprintf(s, sizeof s, "idle");

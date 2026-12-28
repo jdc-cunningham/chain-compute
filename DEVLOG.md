@@ -22,6 +22,12 @@ Got basic buttons wired up
 
 Have the two core's showing their processing usage on the OLED
 
+4:32 PM
+
+Stopping for now, need to think about what it will do
+
+Also need to get more parts before I have an actual bracelet
+
 ---
 
 ### 12/15/2026

@@ -1,7 +1,8 @@
 #include "main.h"
 
 static volatile uint32_t ms;
-void SysTick_Handler(void) { ms++; }
+__WEAK void on_tick(void) {} // a program can define its own version
+void SysTick_Handler(void) { ms++; on_tick(); }
 uint32_t millis(void) { return ms; }
 
 void board_init(void)

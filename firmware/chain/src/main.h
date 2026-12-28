@@ -13,6 +13,7 @@
 // board.c: 24 MHz clock, 1 ms tick, and the PA4 LED (off)
 void board_init(void);
 uint32_t millis(void);             // ms since power-on
+void on_tick(void);                // define this to run code every ms, in the tick interrupt
 void led_on(void);
 void led_off(void);
 
