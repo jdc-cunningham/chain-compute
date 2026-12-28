@@ -1,3 +1,29 @@
+### 12/28/2026
+
+2:05 PM
+
+Alright I received the PY32 dev board today
+I guess you still need the DAP-Link to actually program it
+So good thing I received that before
+
+2:31 PM
+
+Just figured out the LED pin mapping
+
+2:51 PM
+
+Alright did a fill in the blank blink example that's pretty cool
+
+3:53 PM
+
+Got basic buttons wired up
+
+4:00 PM
+
+Have the two core's showing their processing usage on the OLED
+
+---
+
 ### 12/15/2026
 
 11:09 PM

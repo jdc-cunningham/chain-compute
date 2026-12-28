@@ -1,0 +1,21 @@
+{
+    "version": 4,
+    "configurations": [
+        {
+            "name": "PY32F030",
+            "compilerPath": "/usr/bin/arm-none-eabi-gcc",
+            "compilerArgs": ["-mcpu=cortex-m0plus", "-mthumb"],
+            "intelliSenseMode": "linux-gcc-arm",
+            "cStandard": "c17",
+            "defines": ["PY32F030x8", "USE_FULL_LL_DRIVER"],
+            "includePath": [
+                "${workspaceFolder}/firmware/src",
+                "${workspaceFolder}/firmware/oled/src",
+                "${workspaceFolder}/firmware/oled/lib",
+                "${workspaceFolder}/firmware/vendor/cmsis",
+                "${workspaceFolder}/firmware/vendor/device",
+                "${workspaceFolder}/firmware/vendor/ll/inc"
+            ]
+        }
+    ]
+}
