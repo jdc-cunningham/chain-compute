@@ -1,3 +1,18 @@
+### 12/29/2026
+
+4:05 PM
+
+The parts came in the TSSOP form factor, really small chip
+Trying to figure out how I'll solder it
+Really small easy to short
+
+6:35 PM
+
+I can't hand solder this stuff it's too small for me
+I need to get a heat gun and 60/30 flux, other stuff need to look into it
+
+---
+
 ### 12/28/2026
 
 2:05 PM
