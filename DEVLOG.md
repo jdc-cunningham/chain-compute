@@ -11,6 +11,16 @@ Really small easy to short
 I can't hand solder this stuff it's too small for me
 I need to get a heat gun and 60/30 flux, other stuff need to look into it
 
+7:58 PM
+
+Alright people are telling me yes we can (Obama)
+So I'll try again, although I'm already on my 5th attempt fahhhh
+
+11:04 PM
+
+Bruh... I burned through 6 of these chips still can't get one that's working well
+There's always some short somewhere
+
 ---
 
 ### 12/28/2026

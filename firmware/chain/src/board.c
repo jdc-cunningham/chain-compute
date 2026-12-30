@@ -17,9 +17,9 @@ void board_init(void)
 
     LL_IOP_GRP1_EnableClock(LL_IOP_GRP1_PERIPH_GPIOA | LL_IOP_GRP1_PERIPH_GPIOB);
     led_off();
-    LL_GPIO_SetPinMode(GPIOA, LL_GPIO_PIN_4, LL_GPIO_MODE_OUTPUT);
+    LL_GPIO_SetPinMode(GPIOA, LED_PIN, LL_GPIO_MODE_OUTPUT);
 }
 
 // The LED is active low.
-void led_on(void)  { LL_GPIO_ResetOutputPin(GPIOA, LL_GPIO_PIN_4); }
-void led_off(void) { LL_GPIO_SetOutputPin(GPIOA, LL_GPIO_PIN_4); }
+void led_on(void)  { LL_GPIO_ResetOutputPin(GPIOA, LED_PIN); }
+void led_off(void) { LL_GPIO_SetOutputPin(GPIOA, LED_PIN); }

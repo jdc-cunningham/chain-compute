@@ -10,14 +10,27 @@
 #include "py32f0xx_ll_usart.h"
 #include "py32f0xx_ll_utils.h"
 
-// board.c: 24 MHz clock, 1 ms tick, and the PA4 LED (off)
+// Which pins to use. The Makefile defines BARE_CHIP for the targets ending in -bare.
+#ifdef BARE_CHIP // hand-soldered PY32F030F18P6 (TSSOP-20)
+#define LINK_TX LL_GPIO_PIN_9  // leg 11
+#define LINK_RX LL_GPIO_PIN_10 // leg 12
+#define LED_PIN LL_GPIO_PIN_11 // leg 13
+#define CLICK_PIN LL_GPIO_PIN_4 // leg 16, port B (master only)
+#else            // dev board
+#define LINK_TX LL_GPIO_PIN_2
+#define LINK_RX LL_GPIO_PIN_3
+#define LED_PIN LL_GPIO_PIN_4
+#define CLICK_PIN LL_GPIO_PIN_1 // port B
+#endif
+
+// board.c: 24 MHz clock, 1 ms tick, and the LED (off)
 void board_init(void);
 uint32_t millis(void);             // ms since power-on
 void on_tick(void);                // define this to run code every ms, in the tick interrupt
 void led_on(void);
 void led_off(void);
 
-// uart.c: TX = PA2, RX = PA3. Wires cross: my TX goes to the other board's RX.
+// uart.c: TX = LINK_TX, RX = LINK_RX, both on port A. Wires cross: my TX goes to the other board's RX.
 void uart_init(uint32_t baud);
 void uart_send(uint8_t byte);      // waits until there is room, then sends
 int  uart_receive(uint8_t *byte);  // 1 = got a byte, 0 = nothing has arrived. Never waits.

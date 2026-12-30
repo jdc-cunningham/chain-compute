@@ -4,10 +4,10 @@ void uart_init(uint32_t baud)
 {
     LL_APB1_GRP2_EnableClock(LL_APB1_GRP2_PERIPH_USART1);
 
-    // Hand PA2 (TX) and PA3 (RX) to USART1 (alternate function 1).
+    // Hand the TX and RX pins to USART1 (alternate function 1).
     // The pull-up keeps RX quiet if the wire is unplugged: an idle UART line is high.
     LL_GPIO_InitTypeDef pins = {
-        .Pin = LL_GPIO_PIN_2 | LL_GPIO_PIN_3,
+        .Pin = LINK_TX | LINK_RX,
         .Mode = LL_GPIO_MODE_ALTERNATE,
         .Speed = LL_GPIO_SPEED_FREQ_HIGH,
         .OutputType = LL_GPIO_OUTPUT_PUSHPULL,
