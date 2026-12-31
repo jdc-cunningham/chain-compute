@@ -11,16 +11,35 @@
 #include "py32f0xx_ll_utils.h"
 
 // Which pins to use. The Makefile defines BARE_CHIP for the targets ending in -bare.
+// ALT_SCREEN is for a bare master whose legs 18 and 19 leak to the grounded leg 20 beside them:
+// the screen moves to legs 11 and 12, and the link to legs 5 and 6.
+#ifdef ALT_SCREEN
+#define OLED_PORT GPIOA
+#define OLED_SCL LL_GPIO_PIN_9  // leg 11
+#define OLED_SDA LL_GPIO_PIN_10 // leg 12
+#else
+#define OLED_PORT GPIOB
+#define OLED_SCL LL_GPIO_PIN_6  // leg 18
+#define OLED_SDA LL_GPIO_PIN_7  // leg 19
+#endif
+
 #ifdef BARE_CHIP // hand-soldered PY32F030F18P6 (TSSOP-20)
+#ifdef ALT_SCREEN
+#define LINK_TX LL_GPIO_PIN_2  // leg 5
+#define LINK_RX LL_GPIO_PIN_3  // leg 6
+#else
 #define LINK_TX LL_GPIO_PIN_9  // leg 11
 #define LINK_RX LL_GPIO_PIN_10 // leg 12
+#endif
 #define LED_PIN LL_GPIO_PIN_11 // leg 13
 #define CLICK_PIN LL_GPIO_PIN_4 // leg 16, port B (master only)
+#define MOVE_PIN  LL_GPIO_PIN_5 // leg 17, port B (master only)
 #else            // dev board
 #define LINK_TX LL_GPIO_PIN_2
 #define LINK_RX LL_GPIO_PIN_3
 #define LED_PIN LL_GPIO_PIN_4
 #define CLICK_PIN LL_GPIO_PIN_1 // port B
+#define MOVE_PIN  LL_GPIO_PIN_0 // port B
 #endif
 
 // board.c: 24 MHz clock, 1 ms tick, and the LED (off)
@@ -51,6 +70,7 @@ int  link_receive_status(core_t *c);        // 1 = a complete, valid status arri
 void link_send_command(uint8_t working);    // head -> node
 int  link_receive_command(uint8_t *working);
 
-// oled_i2c.c (head only): SCL = PB6, SDA = PB7. PA4 LED turns on if the display stops answering.
-void oled_i2c_init(void);
+// oled_i2c.c: SCL = OLED_SCL, SDA = OLED_SDA. The LED turns on if the display stops answering.
+void oled_i2c_init(void);          // call again to retry after a failure
+int  oled_i2c_ok(void);            // 0 = the display stopped answering
 void APP_I2C_Transmit(uint8_t devAddress, uint8_t memAddress, uint8_t *pData, uint16_t len);

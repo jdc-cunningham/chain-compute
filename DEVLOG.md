@@ -1,3 +1,20 @@
+### 12/30/2026
+
+6:04 PM
+
+I'm failing damn it... burned two more chips
+It starts off well, chip is working then it's like "this pin isn't working"
+So I go in with more flux/solder and that just makes it worse
+Then it starts smoking ugh
+
+6:53 PM
+
+Alright so the revelation is my flux is bad
+I was using No. 5 plumbing flux and yeah even with a good drag-soldering job
+Eventually out of nowhere it starts smoking
+
+---
+
 ### 12/29/2026
 
 4:05 PM

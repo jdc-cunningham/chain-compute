@@ -1,5 +1,5 @@
 // The master: asks a worker to do jobs and shows the answers.
-// Says hello 4 times a second. Click (CLICK_PIN in main.h) sends a real job: count the primes below 60000.
+// Says hello 4 times a second and counts button presses. Click (CLICK_PIN in main.h) sends a real job: count the primes below 60000.
 #include <stdio.h>
 #include "main.h"
 #include "packet.h"
@@ -7,16 +7,33 @@
 
 #define LIMIT 60000
 
-static uint8_t click_level, click_down;
-static volatile uint8_t clicked;
+// Checked every ms by the tick interrupt, so presses aren't missed while drawing (see head.c).
+typedef struct {
+    uint32_t pin;
+    uint8_t  level, down;
+    volatile uint32_t count; // presses since power-on
+} button_t;
+static button_t click = { .pin = CLICK_PIN }, move = { .pin = MOVE_PIN };
 
-void on_tick(void) // every ms: debounce the button, as in head.c
+static void button_tick(button_t *b)
 {
-    int low = !LL_GPIO_IsInputPinSet(GPIOB, CLICK_PIN);
-    if (low) { if (click_level < 10) click_level++; }
-    else     { if (click_level > 0)  click_level--; }
-    if (click_level == 10 && !click_down) { click_down = 1; clicked = 1; }
-    if (click_level == 0) click_down = 0;
+    int low = !LL_GPIO_IsInputPinSet(GPIOB, b->pin); // active low
+    if (low) { if (b->level < 10) b->level++; }
+    else     { if (b->level > 0)  b->level--; }
+    if (b->level == 10 && !b->down) { b->down = 1; b->count++; }
+    if (b->level == 0) b->down = 0;
+}
+
+void on_tick(void)
+{
+    button_tick(&click);
+    button_tick(&move);
+}
+
+static void button_init(const button_t *b)
+{
+    LL_GPIO_SetPinPull(GPIOB, b->pin, LL_GPIO_PULL_UP);
+    LL_GPIO_SetPinMode(GPIOB, b->pin, LL_GPIO_MODE_INPUT);
 }
 
 static packet_t request;
@@ -56,14 +73,16 @@ static void draw(void)
     } else if (linked) {
         text(32, "Click: count primes");
     }
+    snprintf(s, sizeof s, "click %lu  move %lu", (unsigned long)click.count, (unsigned long)move.count);
+    text(54, s);
     SSD1306_UpdateScreen();
 }
 
 int main(void)
 {
     board_init();
-    LL_GPIO_SetPinPull(GPIOB, CLICK_PIN, LL_GPIO_PULL_UP);
-    LL_GPIO_SetPinMode(GPIOB, CLICK_PIN, LL_GPIO_MODE_INPUT);
+    button_init(&click);
+    button_init(&move);
     oled_i2c_init();
     uart_init(115200);
     SSD1306_Init();
@@ -87,9 +106,23 @@ int main(void)
             linked = 0;
         }
 
-        if (clicked && !waiting) {
-            clicked = 0;
+        static uint32_t clicks_done, clicks_shown, moves_shown;
+        if (click.count != clicks_done && !waiting) {
+            clicks_done = click.count;
             if (linked) { ask(JOB_PRIMES, 0, LIMIT); draw(); }
+        }
+        if (click.count != clicks_shown || move.count != moves_shown) { // show a press at once
+            clicks_shown = click.count;
+            moves_shown = move.count;
+            draw();
+        }
+
+        // Screen stopped answering (a loose wire?): set it up again, every 2 seconds.
+        static uint32_t screen_try;
+        if (!oled_i2c_ok() && millis() - screen_try > 2000) {
+            oled_i2c_init();
+            SSD1306_Init();
+            screen_try = millis();
         }
 
         if (core_step()) { // 4 times a second

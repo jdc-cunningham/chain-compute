@@ -1,23 +1,38 @@
-// Sends data to the OLED. SCL = PB6, SDA = PB7. Same code as ../oled/src/board.c.
+// Sends data to the OLED. The pins are chosen in main.h.
 #include "main.h"
 
 static uint8_t i2c_failed;
 
 void oled_i2c_init(void)
 {
+    i2c_failed = 0;
+    led_off();
     LL_APB1_GRP1_EnableClock(LL_APB1_GRP1_PERIPH_I2C1);
 
-    // Hand PB6 and PB7 to the I2C hardware (alternate function 6).
+    // A display that was interrupted mid-byte can hold SDA low while it waits for more clocks.
+    // Give it nine by hand so it finishes and lets go.
+    LL_GPIO_SetOutputPin(OLED_PORT, OLED_SCL);
+    LL_GPIO_SetPinOutputType(OLED_PORT, OLED_SCL, LL_GPIO_OUTPUT_OPENDRAIN);
+    LL_GPIO_SetPinPull(OLED_PORT, OLED_SCL, LL_GPIO_PULL_UP);
+    LL_GPIO_SetPinMode(OLED_PORT, OLED_SCL, LL_GPIO_MODE_OUTPUT);
+    for (int i = 0; i < 9; i++) {
+        LL_GPIO_ResetOutputPin(OLED_PORT, OLED_SCL);
+        LL_mDelay(1);
+        LL_GPIO_SetOutputPin(OLED_PORT, OLED_SCL);
+        LL_mDelay(1);
+    }
+
+    // Hand both pins to the I2C hardware (alternate function 6).
     // Open drain: the chip only ever pulls the wires low; pull-up resistors make them high.
     LL_GPIO_InitTypeDef pins = {
-        .Pin = LL_GPIO_PIN_6 | LL_GPIO_PIN_7,
+        .Pin = OLED_SCL | OLED_SDA,
         .Mode = LL_GPIO_MODE_ALTERNATE,
         .Speed = LL_GPIO_SPEED_FREQ_HIGH,
         .OutputType = LL_GPIO_OUTPUT_OPENDRAIN,
         .Pull = LL_GPIO_PULL_UP,
         .Alternate = LL_GPIO_AF_6,
     };
-    LL_GPIO_Init(GPIOB, &pins);
+    LL_GPIO_Init(OLED_PORT, &pins);
 
     LL_APB1_GRP1_ForceReset(LL_APB1_GRP1_PERIPH_I2C1);
     LL_APB1_GRP1_ReleaseReset(LL_APB1_GRP1_PERIPH_I2C1);
@@ -30,6 +45,8 @@ void oled_i2c_init(void)
     };
     LL_I2C_Init(I2C1, &i2c);
 }
+
+int oled_i2c_ok(void) { return !i2c_failed; }
 
 // Wait until a status flag is set. Gives up after a few ms so a loose wire can't hang us.
 static int wait_flag(uint32_t flag)
